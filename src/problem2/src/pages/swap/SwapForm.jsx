@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Card, Button } from 'antd';
 import { SwapOutlined } from '@ant-design/icons';
 import debounce from 'lodash/debounce';
@@ -35,12 +35,19 @@ const SwapForm = ({ prices, onSwap, isSubmitting }) => {
     }
   };
 
-  const debouncedCalculate = useCallback(
-    debounce((amount, fToken, tToken) => {
-      calculateSwap(amount, fToken, tToken);
-    }, 500),
-    [priceMap],
+  const debouncedCalculate = useMemo(
+    () =>
+      debounce((amount, fToken, tToken) => {
+        calculateSwap(amount, fToken, tToken);
+      }, 500),
+    [],
   );
+
+  useEffect(() => {
+    return () => {
+      debouncedCalculate.cancel();
+    };
+  }, [debouncedCalculate]);
 
   const handleFromChange = (val) => {
     const value = val || 0;
@@ -56,15 +63,20 @@ const SwapForm = ({ prices, onSwap, isSubmitting }) => {
   };
 
   const handleReverse = () => {
+    debouncedCalculate.cancel();
+
     const newFromToken = toToken;
     const newToToken = fromToken;
-    const newFromAmount = toAmount;
+    const currentAmount = fromAmount;
 
     setFromToken(newFromToken);
     setToToken(newToToken);
-    setFromAmount(newFromAmount);
 
-    calculateSwap(newFromAmount, newFromToken, newToToken);
+    if (currentAmount > 0) {
+      calculateSwap(currentAmount, newFromToken, newToToken);
+    } else {
+      setToAmount(0);
+    }
   };
 
   const tokenOptions = useMemo(() => {
